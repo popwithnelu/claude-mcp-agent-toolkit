@@ -8,7 +8,7 @@ Architect program.
 
 | Component | What it demonstrates |
 |---|---|
-| `mcp_server/` | An MCP-style server over **stdio** (JSON-RPC: `initialize`, `tools/list`, `tools/call`) exposing real tools — document search, a safe calculator, and a file summarizer |
+| `mcp_server/` | An MCP-style server over **stdio** (JSON-RPC: `initialize`, `tools/list`, `tools/call`) exposing real tools — document search, a safe calculator, text statistics, and a file summarizer |
 | `agent/claude_client.py` | A Claude agent with a **tool-use loop**, **prompt caching** (`cache_control` on the stable system prompt), and **structured outputs** validated against a JSON schema |
 | `evals/` | A small **evaluation harness** scoring agent answers against golden cases |
 
