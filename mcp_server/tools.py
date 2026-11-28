@@ -2,6 +2,8 @@
 import ast
 import operator
 import os
+import re
+from collections import Counter
 
 DOCS = {
     "rag-guide": "Retrieval augmented generation grounds a language model on retrieved documents. Chunking, embeddings and vector search are the core building blocks of a RAG pipeline.",
@@ -40,6 +42,17 @@ def calculator(expression: str) -> float:
     return _eval_node(ast.parse(expression, mode="eval"))
 
 
+def text_stats(text: str) -> dict:
+    """Basic statistics for a piece of text: size, sentences, top words."""
+    words = re.findall(r"[a-z0-9']+", text.lower())
+    sentences = [s for s in re.split(r"[.!?]+", text) if s.strip()]
+    top = Counter(w for w in words if len(w) > 2).most_common(3)
+    return {"characters": len(text), "words": len(words),
+            "sentences": len(sentences),
+            "avg_words_per_sentence": round(len(words) / len(sentences), 2) if sentences else 0.0,
+            "top_words": [{"word": w, "count": c} for w, c in top]}
+
+
 def file_summarizer(path: str, max_chars: int = 200) -> dict:
     with open(path) as f:
         text = f.read()
@@ -58,6 +71,11 @@ TOOLS = {
         "description": "Evaluate an arithmetic expression safely.",
         "input_schema": {"type": "object", "properties": {"expression": {"type": "string"}}, "required": ["expression"]},
         "handler": lambda a: calculator(a["expression"]),
+    },
+    "text_stats": {
+        "description": "Compute word, sentence and top-word statistics for a text.",
+        "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
+        "handler": lambda a: text_stats(a["text"]),
     },
     "file_summarizer": {
         "description": "Summarize a local text file (word count + excerpt).",
