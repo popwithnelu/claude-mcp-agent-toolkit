@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from agent.claude_client import ClaudeAgent, validate_structured
 from evals.harness import load_cases, run_evals
 from mcp_server.server import handle
-from mcp_server.tools import TOOLS, calculator, document_search, file_summarizer
+from mcp_server.tools import TOOLS, calculator, document_search, file_summarizer, text_stats
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
@@ -44,7 +44,18 @@ def test_mcp_server_stdio_roundtrip():
         input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
         capture_output=True, text=True, cwd=ROOT, timeout=30)
     out = json.loads(proc.stdout.strip().splitlines()[0])
-    assert out["id"] == 1 and len(out["result"]["tools"]) == 3
+    assert out["id"] == 1 and len(out["result"]["tools"]) == len(TOOLS)
+
+
+def test_text_stats_tool():
+    stats = text_stats("Cats chase mice. Cats sleep all day!")
+    assert stats["words"] == 7 and stats["sentences"] == 2
+    assert stats["avg_words_per_sentence"] == 3.5
+    assert stats["top_words"][0] == {"word": "cats", "count": 2}
+    assert text_stats("")["sentences"] == 0
+    call = handle({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                   "params": {"name": "text_stats", "arguments": {"text": "One two. Three."}}})
+    assert json.loads(call["result"]["content"][0]["text"])["words"] == 3
 
 
 def test_mock_agent_and_structured_output():
