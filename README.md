@@ -1,14 +1,12 @@
 # Claude MCP Agent Toolkit
 
-A hands-on project built around the **Claude API** and the **Model Context
-Protocol (MCP)**, aligned with the domains covered by the Claude Certified
-Architect program.
+A hands-on project built around the **Claude API** and the **Model Context Protocol (MCP)**, aligned with the domains covered by the Claude Certified Architect program.
 
 ## What's inside
 
 | Component | What it demonstrates |
 |---|---|
-| `mcp_server/` | An MCP-style server over **stdio** (JSON-RPC: `initialize`, `tools/list`, `tools/call`) exposing real tools — document search, a safe calculator, text statistics, and a file summarizer |
+| `mcp_server/` | An MCP-style server over **stdio** (JSON-RPC: `initialize`, `tools/list`, `tools/call`) exposing real tools — document search, a safe calculator, text statistics, word frequency, and a file summarizer |
 | `agent/claude_client.py` | A Claude agent with a **tool-use loop**, **prompt caching** (`cache_control` on the stable system prompt), and **structured outputs** validated against a JSON schema |
 | `evals/` | A small **evaluation harness** scoring agent answers against golden cases |
 
@@ -23,10 +21,7 @@ Architect program.
 
 ## Offline / mock mode
 
-With no `ANTHROPIC_API_KEY` set, the agent runs against a deterministic mock
-that still exercises the tool registry and the eval harness, so everything —
-including the tests — runs offline. Set the key (and `pip install anthropic`)
-for live Claude calls.
+With no `ANTHROPIC_API_KEY` set, the agent runs against a deterministic mock that still exercises the tool registry and the eval harness, so everything — including the tests — runs offline. Set the key (and `pip install anthropic`) for live Claude calls.
 
 ## Run
 
