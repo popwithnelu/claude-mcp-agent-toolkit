@@ -52,6 +52,23 @@ def text_stats(text: str) -> dict:
             "avg_words_per_sentence": round(len(words) / len(sentences), 2) if sentences else 0.0,
             "top_words": [{"word": w, "count": c} for w, c in top]}
 
+_STOPWORDS = frozenset(
+    "a an the and or but if then else of at by for with about to from in on is are was were be been it its this that these those as".split())
+
+
+def word_frequency(text: str, limit: int = 10) -> dict:
+    """Word frequencies for a text, excluding common stopwords.
+
+    Returns the total/distinct word counts and the most frequent
+    content words (ties broken alphabetically for stable output).
+    """
+    if limit < 1:
+        raise ValueError("limit must be at least 1")
+    words = re.findall(r"[a-z0-9']+", text.lower())
+    counts = Counter(w for w in words if w not in _STOPWORDS)
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]
+    return {"total_words": len(words), "distinct_words": len(counts),
+            "frequencies": [{"word": w, "count": c} for w, c in ranked]}
 
 def file_summarizer(path: str, max_chars: int = 200) -> dict:
     with open(path) as f:
@@ -76,6 +93,11 @@ TOOLS = {
         "description": "Compute word, sentence and top-word statistics for a text.",
         "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
         "handler": lambda a: text_stats(a["text"]),
+    },
+    "word_frequency": {
+        "description": "Count word frequencies in a text, excluding common stopwords.",
+        "input_schema": {"type": "object", "properties": {"text": {"type": "string"}, "limit": {"type": "integer"}}, "required": ["text"]},
+        "handler": lambda a: word_frequency(a["text"], a.get("limit", 10)),
     },
     "file_summarizer": {
         "description": "Summarize a local text file (word count + excerpt).",
