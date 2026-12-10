@@ -3,7 +3,6 @@ import os
 import subprocess
 import sys
 
-
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from agent.claude_client import ClaudeAgent, validate_structured
@@ -42,7 +41,7 @@ def test_mcp_protocol_handlers():
 def test_mcp_server_stdio_roundtrip():
     proc = subprocess.run(
         [sys.executable, "-m", "mcp_server.server"],
-        input='{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}\n',
+        input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
         capture_output=True, text=True, cwd=ROOT, timeout=30)
     out = json.loads(proc.stdout.strip().splitlines()[0])
     assert out["id"] == 1 and len(out["result"]["tools"]) == len(TOOLS)
@@ -79,3 +78,22 @@ def test_mock_agent_and_structured_output():
     assert agent.mode == "mock"
     result = agent.run("Calculate: 6 * 7")
     assert "42" in result["answer"] and validate_structured(result)
+
+
+def test_eval_harness():
+    cases = load_cases(os.path.join(ROOT, "evals", "golden_cases.json"))
+    report = run_evals(cases)
+    assert report["mean"] == 1.0 and report["mode"] == "mock"
+
+
+def test_mcp_resources_and_ping():
+    assert handle({"jsonrpc": "2.0", "id": 6, "method": "ping"})["result"] == {}
+    listed = handle({"jsonrpc": "2.0", "id": 7, "method": "resources/list"})
+    uris = {r["uri"] for r in listed["result"]["resources"]}
+    assert "docs://mcp-intro" in uris
+    read = handle({"jsonrpc": "2.0", "id": 8, "method": "resources/read",
+                   "params": {"uri": "docs://mcp-intro"}})
+    assert "Model Context Protocol" in read["result"]["contents"][0]["text"]
+    missing = handle({"jsonrpc": "2.0", "id": 9, "method": "resources/read",
+                      "params": {"uri": "docs://nope"}})
+    assert missing["error"]["code"] == -32602
