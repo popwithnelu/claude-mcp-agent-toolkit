@@ -1,7 +1,7 @@
 """Minimal MCP-style server over stdio (JSON-RPC 2.0, newline-delimited).
 
-Implements the core MCP handshake and methods — initialize, tools/list,
-tools/call — with no external dependencies, so it runs anywhere. It is
+Implements the core MCP handshake and methods — initialize, ping, tools/list,
+tools/call, resources/list, resources/read — with no external dependencies, so it runs anywhere. It is
 wire-compatible with the shapes MCP clients exchange; the official `mcp`
 SDK can wrap the same TOOLS registry when installed.
 
@@ -10,7 +10,7 @@ Run: python -m mcp_server.server   (speaks JSON-RPC on stdin/stdout)
 import json
 import sys
 
-from .tools import TOOLS
+from .tools import DOCS, TOOLS
 
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -20,10 +20,22 @@ def handle(request: dict) -> dict | None:
     req_id = request.get("id")
     if method == "initialize":
         result = {"protocolVersion": PROTOCOL_VERSION,
-                  "capabilities": {"tools": {}},
+                  "capabilities": {"tools": {}, "resources": {}},
                   "serverInfo": {"name": "claude-mcp-agent-toolkit", "version": "0.1.0"}}
     elif method == "notifications/initialized":
         return None
+    elif method == "ping":
+        result = {}
+    elif method == "resources/list":
+        result = {"resources": [{"uri": f"docs://{doc_id}", "name": doc_id,
+                                 "mimeType": "text/plain"} for doc_id in DOCS]}
+    elif method == "resources/read":
+        uri = request.get("params", {}).get("uri", "")
+        doc_id = uri.removeprefix("docs://")
+        if doc_id not in DOCS:
+            return {"jsonrpc": "2.0", "id": req_id,
+                    "error": {"code": -32602, "message": f"unknown resource: {uri}"}}
+        result = {"contents": [{"uri": uri, "mimeType": "text/plain", "text": DOCS[doc_id]}]}
     elif method == "tools/list":
         result = {"tools": [{"name": n, "description": t["description"],
                              "inputSchema": t["input_schema"]} for n, t in TOOLS.items()]}
