@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from agent.claude_client import ClaudeAgent, validate_structured
 from evals.harness import load_cases, run_evals
 from mcp_server.server import handle
-from mcp_server.tools import TOOLS, calculator, document_search, file_summarizer, text_stats, word_frequency
+from mcp_server.tools import PROMPTS, TOOLS, calculator, document_search, file_summarizer, render_prompt, text_stats, word_frequency
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
@@ -97,3 +97,20 @@ def test_mcp_resources_and_ping():
     missing = handle({"jsonrpc": "2.0", "id": 9, "method": "resources/read",
                       "params": {"uri": "docs://nope"}})
     assert missing["error"]["code"] == -32602
+
+
+def test_mcp_prompts():
+    listed = handle({"jsonrpc": "2.0", "id": 10, "method": "prompts/list"})
+    assert {p["name"] for p in listed["result"]["prompts"]} == set(PROMPTS)
+    got = handle({"jsonrpc": "2.0", "id": 11, "method": "prompts/get",
+                  "params": {"name": "summarize-doc", "arguments": {"doc_id": "mcp-intro"}}})
+    text = got["result"]["messages"][0]["content"]["text"]
+    assert "Model Context Protocol" in text and got["result"]["messages"][0]["role"] == "user"
+    tool_prompt = render_prompt("explain-tool", {"tool_name": "calculator"})
+    assert "calculator" in tool_prompt["messages"][0]["content"]["text"]
+    for bad in ({"name": "nope", "arguments": {}},
+                {"name": "summarize-doc", "arguments": {}},
+                {"name": "summarize-doc", "arguments": {"doc_id": "nope"}},
+                {"name": "explain-tool", "arguments": {"tool_name": "nope"}}):
+        err = handle({"jsonrpc": "2.0", "id": 12, "method": "prompts/get", "params": bad})
+        assert err["error"]["code"] == -32602
