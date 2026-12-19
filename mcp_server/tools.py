@@ -78,6 +78,50 @@ def file_summarizer(path: str, max_chars: int = 200) -> dict:
             "summary": text[:max_chars].strip()}
 
 
+PROMPTS = {
+    "summarize-doc": {
+        "description": "Ask the model to summarize a built-in document.",
+        "arguments": [{"name": "doc_id", "description": "Document id, e.g. rag-guide", "required": True}],
+    },
+    "explain-tool": {
+        "description": "Ask the model to explain what a tool does and when to use it.",
+        "arguments": [{"name": "tool_name", "description": "Tool name, e.g. calculator", "required": True}],
+    },
+}
+
+
+def render_prompt(name: str, arguments: dict | None = None) -> dict:
+    """Render a named prompt template with its arguments.
+
+    Returns an MCP prompts/get result: a description and a list of
+    messages. Raises ValueError for an unknown prompt, a missing
+    required argument, or an argument that names an unknown
+    document/tool.
+    """
+    arguments = arguments or {}
+    if name not in PROMPTS:
+        raise ValueError(f"unknown prompt: {name}")
+    spec = PROMPTS[name]
+    for arg in spec["arguments"]:
+        if arg.get("required") and not arguments.get(arg["name"]):
+            raise ValueError(f"missing required argument: {arg['name']}")
+    if name == "summarize-doc":
+        doc_id = arguments["doc_id"]
+        if doc_id not in DOCS:
+            raise ValueError(f"unknown document: {doc_id}")
+        text = (f"Summarize the following document in three short bullet points, "
+                f"then give one practical takeaway.\n\n{DOCS[doc_id]}")
+    else:  # explain-tool
+        tool_name = arguments["tool_name"]
+        if tool_name not in TOOLS:
+            raise ValueError(f"unknown tool: {tool_name}")
+        text = (f"Explain the '{tool_name}' tool in plain language: what it does, "
+                f"what inputs it needs, and one example of when to use it. "
+                f"Its description is: {TOOLS[tool_name]['description']}")
+    return {"description": spec["description"],
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}
+
+
 TOOLS = {
     "document_search": {
         "description": "Search the built-in document collection for a query.",
