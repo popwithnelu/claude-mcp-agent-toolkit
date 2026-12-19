@@ -1,7 +1,7 @@
 """Minimal MCP-style server over stdio (JSON-RPC 2.0, newline-delimited).
 
 Implements the core MCP handshake and methods — initialize, ping, tools/list,
-tools/call, resources/list, resources/read — with no external dependencies, so it runs anywhere. It is
+tools/call, resources/list, resources/read, prompts/list, prompts/get — with no external dependencies, so it runs anywhere. It is
 wire-compatible with the shapes MCP clients exchange; the official `mcp`
 SDK can wrap the same TOOLS registry when installed.
 
@@ -10,7 +10,7 @@ Run: python -m mcp_server.server   (speaks JSON-RPC on stdin/stdout)
 import json
 import sys
 
-from .tools import DOCS, TOOLS
+from .tools import DOCS, PROMPTS, TOOLS, render_prompt
 
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -20,7 +20,7 @@ def handle(request: dict) -> dict | None:
     req_id = request.get("id")
     if method == "initialize":
         result = {"protocolVersion": PROTOCOL_VERSION,
-                  "capabilities": {"tools": {}, "resources": {}},
+                  "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
                   "serverInfo": {"name": "claude-mcp-agent-toolkit", "version": "0.1.0"}}
     elif method == "notifications/initialized":
         return None
@@ -36,6 +36,16 @@ def handle(request: dict) -> dict | None:
             return {"jsonrpc": "2.0", "id": req_id,
                     "error": {"code": -32602, "message": f"unknown resource: {uri}"}}
         result = {"contents": [{"uri": uri, "mimeType": "text/plain", "text": DOCS[doc_id]}]}
+    elif method == "prompts/list":
+        result = {"prompts": [{"name": n, "description": p["description"],
+                               "arguments": p["arguments"]} for n, p in PROMPTS.items()]}
+    elif method == "prompts/get":
+        params = request.get("params", {})
+        try:
+            result = render_prompt(params.get("name"), params.get("arguments", {}))
+        except ValueError as exc:
+            return {"jsonrpc": "2.0", "id": req_id,
+                    "error": {"code": -32602, "message": str(exc)}}
     elif method == "tools/list":
         result = {"tools": [{"name": n, "description": t["description"],
                              "inputSchema": t["input_schema"]} for n, t in TOOLS.items()]}
