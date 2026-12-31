@@ -8,7 +8,9 @@ Architect program.
 
 | Component | What it demonstrates |
 |---|---|
-| `mcp_server/` | An MCP-style server over **stdio** (JSON-RPC: `initialize`, `ping`, `tools/list`, `tools/call`, plus `resources/list` / `resources/read` serving the built-in documents at `docs://<id>` URIs, and `prompts/list` / `prompts/get` serving reusable prompt templates) exposing real tools — document search, a safe calculator, text statistics, word frequency, and a file summarizer |
+| `mcp_server/` | An MCP-style server over **stdio** (JSON-RPC: `initialize`, `ping`, `tools/list`, `tools/call`, plus `resources/list` / `resources/read` serving the built-in documents at `docs://<id>` URIs, `prompts/list` / `prompts/get` serving reusable prompt templates, and `completion/complete` suggesting argument values) exposing real tools — document search, a safe calculator, text statistics, word frequency, and a file summarizer |
+| `agent/claude_client.py` | A Claude agent with a **tool-use loop**, **prompt caching** (`cache_control` on the stable system prompt), and **structured outputs** validated against a JSON schema |
+| `evals/` | A small **evaluation harness** scoring agent answers against golden cases |
 
 ### Prompts
 
@@ -19,8 +21,9 @@ The server also offers two reusable prompt templates via `prompts/list` and `pro
 
 Unknown prompts, missing required arguments, and unknown document/tool names return a JSON-RPC `-32602` error.
 
-| `agent/claude_client.py` | A Claude agent with a **tool-use loop**, **prompt caching** (`cache_control` on the stable system prompt), and **structured outputs** validated against a JSON schema |
-| `evals/` | A small **evaluation harness** scoring agent answers against golden cases |
+### Completions
+
+`completion/complete` suggests values as a client types: `doc_id` and `tool_name` prompt arguments complete against the built-in documents and tools, and `docs://` resource URIs complete against the document collection (case-insensitive prefix match). Unknown prompts, arguments, or ref types return `-32602`.
 
 ## Claude Architect domains covered
 
