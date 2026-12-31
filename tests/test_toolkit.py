@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from agent.claude_client import ClaudeAgent, validate_structured
 from evals.harness import load_cases, run_evals
 from mcp_server.server import handle
-from mcp_server.tools import PROMPTS, TOOLS, calculator, document_search, file_summarizer, render_prompt, text_stats, word_frequency
+from mcp_server.tools import PROMPTS, TOOLS, calculator, complete_argument, document_search, file_summarizer, render_prompt, text_stats, word_frequency
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
@@ -113,4 +113,25 @@ def test_mcp_prompts():
                 {"name": "summarize-doc", "arguments": {"doc_id": "nope"}},
                 {"name": "explain-tool", "arguments": {"tool_name": "nope"}}):
         err = handle({"jsonrpc": "2.0", "id": 12, "method": "prompts/get", "params": bad})
+        assert err["error"]["code"] == -32602
+
+
+def test_mcp_completions():
+    docs = complete_argument({"type": "ref/prompt", "name": "summarize-doc"},
+                             {"name": "doc_id", "value": "m"})
+    assert docs["completion"] == {"values": ["mcp-intro"], "total": 1, "hasMore": False}
+    tools = complete_argument({"type": "ref/prompt", "name": "explain-tool"},
+                              {"name": "tool_name", "value": "word"})
+    assert tools["completion"]["values"] == ["word_frequency"]
+    resources = handle({"jsonrpc": "2.0", "id": 13, "method": "completion/complete",
+                        "params": {"ref": {"type": "ref/resource", "uri": "docs://{doc_id}"},
+                                   "argument": {"name": "doc_id", "value": "docs://r"}}})
+    assert resources["result"]["completion"]["values"] == ["docs://rag-guide"]
+    empty = complete_argument({"type": "ref/resource", "uri": "docs://{doc_id}"},
+                              {"name": "doc_id", "value": "docs://nope"})
+    assert empty["completion"]["total"] == 0
+    for bad in ({"ref": {"type": "ref/prompt", "name": "nope"}, "argument": {"name": "doc_id", "value": ""}},
+                {"ref": {"type": "ref/prompt", "name": "summarize-doc"}, "argument": {"name": "nope", "value": ""}},
+                {"ref": {"type": "ref/nope"}, "argument": {"name": "x", "value": ""}}):
+        err = handle({"jsonrpc": "2.0", "id": 14, "method": "completion/complete", "params": bad})
         assert err["error"]["code"] == -32602
