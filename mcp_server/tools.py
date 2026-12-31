@@ -52,6 +52,7 @@ def text_stats(text: str) -> dict:
             "avg_words_per_sentence": round(len(words) / len(sentences), 2) if sentences else 0.0,
             "top_words": [{"word": w, "count": c} for w, c in top]}
 
+
 _STOPWORDS = frozenset(
     "a an the and or but if then else of at by for with about to from in on is are was were be been it its this that these those as".split())
 
@@ -69,6 +70,7 @@ def word_frequency(text: str, limit: int = 10) -> dict:
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]
     return {"total_words": len(words), "distinct_words": len(counts),
             "frequencies": [{"word": w, "count": c} for w, c in ranked]}
+
 
 def file_summarizer(path: str, max_chars: int = 200) -> dict:
     with open(path) as f:
@@ -120,6 +122,34 @@ def render_prompt(name: str, arguments: dict | None = None) -> dict:
                 f"Its description is: {TOOLS[tool_name]['description']}")
     return {"description": spec["description"],
             "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}
+
+
+def complete_argument(ref: dict, argument: dict) -> dict:
+    """Suggest completions for a prompt argument or resource URI (MCP completion).
+
+    ``ref`` is {"type": "ref/prompt", "name": ...} or
+    {"type": "ref/resource", "uri": ...}; ``argument`` carries the argument
+    name and the value typed so far. Matching is a case-insensitive prefix
+    match, so clients can offer doc_id / tool_name / docs:// suggestions as
+    the user types. Raises ValueError for an unknown ref or argument.
+    """
+    value = str(argument.get("value", ""))
+    prefix = value.lower()
+    if ref.get("type") == "ref/prompt":
+        name = ref.get("name")
+        if name not in PROMPTS:
+            raise ValueError(f"unknown prompt: {name}")
+        arg_name = argument.get("name")
+        known = {a["name"] for a in PROMPTS[name]["arguments"]}
+        if arg_name not in known:
+            raise ValueError(f"unknown argument for prompt {name}: {arg_name}")
+        candidates = list(DOCS) if arg_name == "doc_id" else list(TOOLS)
+    elif ref.get("type") == "ref/resource":
+        candidates = [f"docs://{doc_id}" for doc_id in DOCS]
+    else:
+        raise ValueError(f"unknown completion ref type: {ref.get('type')}")
+    values = sorted(c for c in candidates if c.lower().startswith(prefix))
+    return {"completion": {"values": values, "total": len(values), "hasMore": False}}
 
 
 TOOLS = {

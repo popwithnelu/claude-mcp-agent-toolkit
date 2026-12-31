@@ -1,7 +1,8 @@
 """Minimal MCP-style server over stdio (JSON-RPC 2.0, newline-delimited).
 
 Implements the core MCP handshake and methods — initialize, ping, tools/list,
-tools/call, resources/list, resources/read, prompts/list, prompts/get — with no external dependencies, so it runs anywhere. It is
+tools/call, resources/list, resources/read, prompts/list, prompts/get,
+completion/complete — with no external dependencies, so it runs anywhere. It is
 wire-compatible with the shapes MCP clients exchange; the official `mcp`
 SDK can wrap the same TOOLS registry when installed.
 
@@ -10,7 +11,7 @@ Run: python -m mcp_server.server   (speaks JSON-RPC on stdin/stdout)
 import json
 import sys
 
-from .tools import DOCS, PROMPTS, TOOLS, render_prompt
+from .tools import DOCS, PROMPTS, TOOLS, complete_argument, render_prompt
 
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -20,7 +21,7 @@ def handle(request: dict) -> dict | None:
     req_id = request.get("id")
     if method == "initialize":
         result = {"protocolVersion": PROTOCOL_VERSION,
-                  "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
+                  "capabilities": {"tools": {}, "resources": {}, "prompts": {}, "completions": {}},
                   "serverInfo": {"name": "claude-mcp-agent-toolkit", "version": "0.1.0"}}
     elif method == "notifications/initialized":
         return None
@@ -43,6 +44,13 @@ def handle(request: dict) -> dict | None:
         params = request.get("params", {})
         try:
             result = render_prompt(params.get("name"), params.get("arguments", {}))
+        except ValueError as exc:
+            return {"jsonrpc": "2.0", "id": req_id,
+                    "error": {"code": -32602, "message": str(exc)}}
+    elif method == "completion/complete":
+        params = request.get("params", {})
+        try:
+            result = complete_argument(params.get("ref", {}), params.get("argument", {}))
         except ValueError as exc:
             return {"jsonrpc": "2.0", "id": req_id,
                     "error": {"code": -32602, "message": str(exc)}}
